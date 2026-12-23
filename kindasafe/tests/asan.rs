@@ -17,7 +17,7 @@ static SIGNAL_ADDRESS: AtomicUsize = AtomicUsize::new(0);
 extern "C" fn sample(_: libc::c_int) {
     let at = SIGNAL_ADDRESS.load(Ordering::Relaxed) as u64;
     // Deliberately invalid access: this subprocess must fail under ASan.
-    black_box(unsafe { kindasafe::u64(at) }.unwrap());
+    black_box(kindasafe::u64(at).unwrap());
 }
 
 #[test]

@@ -56,10 +56,10 @@ poisoned bytes.
 unsafe { kindasafe_init::init() }.expect("failed to init");
 
 // Read a u64 from a potentially-invalid address
-// SAFETY: init() succeeded, its handlers remain installed, and SIGSEGV and
-// SIGBUS are unblocked on this thread. The result is validated before use
-// because the target may be modified concurrently.
-let value = unsafe { kindasafe::u64(some_address) };
+// This relies on init() having succeeded, its handlers remaining installed, and
+// SIGSEGV and SIGBUS being unblocked on this thread. Validate the result before
+// use because the target may be modified concurrently.
+let value = kindasafe::u64(some_address);
 match value {
     Ok(v) => println!("read: {v:#x}"),
     Err(e) => println!("fault: signal {}", e.signal),
@@ -67,10 +67,13 @@ match value {
 ```
 
 `kindasafe::u32(address)` reads exactly four bytes in one load and returns a
-`Result<u32, ReadMemError>`, with the same safety requirements as `u64`. This
+`Result<u32, ReadMemError>`, with the same requirements as `u64`. This
 avoids a byte-wise copy when reading 32-bit fields such as Python instruction
 offsets. `kindasafe::u8(address)` reads exactly one byte and returns a
 `Result<u8, ReadMemError>`, suitable for fields such as Python frame owners.
+
+The reads are safe functions, but nothing checks the conditions they rely on.
+See "Requirements" in the documentation of each function.
 
 In normal builds, when reading from a SIGPROF sampling handler, check that SIGSEGV and SIGBUS
 are unblocked on that thread. The recovery handlers block SIGPROF while they

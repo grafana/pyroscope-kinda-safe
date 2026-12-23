@@ -17,9 +17,9 @@ and recovery requirements below apply to normal builds.
 // Previous handlers remain valid for as long as kindasafe may call them.
 unsafe { kindasafe_init::init() }.expect("failed to initialize kindasafe");
 
-// SAFETY: The recovery handlers are still installed, and SIGSEGV and SIGBUS
-// are unblocked on this thread. The result will be treated as untrusted bytes.
-let result = unsafe { kindasafe::u64(some_address) };
+// This relies on the recovery handlers still being installed, and SIGSEGV and
+// SIGBUS being unblocked on this thread. Treat the result as untrusted bytes.
+let result = kindasafe::u64(some_address);
 ```
 
 Initialization is serialized and its result is cached, including failures. The
