@@ -12,5 +12,5 @@ readme = "README.md"
 [dependencies]
 
 [dev-dependencies]
-libc = "=0.2.191"
+libc = "=0.2.192"
 kindasafe_init = { path = "../kindasafe_init" }
