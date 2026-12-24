@@ -2,6 +2,22 @@
 
 //! Fault-recovering memory reads in normal builds and instrumented reads under ASan.
 //!
+//! # Reads are safe functions
+//! [`u8()`], [`u32()`], [`u64()`] and [`slice()`] are safe to call, although they
+//! rely on conditions that this crate does not check. Most of these concern the
+//! process or the thread as a whole, such as installed signal handlers, so an
+//! `unsafe` block around each read would not help to establish them. Each
+//! function lists them under "Requirements". Without working handlers, a fault
+//! terminates the process, or repeats forever if another handler replaced ours
+//! and returns. A read that overlaps a live exclusive borrow is undefined
+//! behavior, unless its address was derived from that borrow and exposed. ASan
+//! builds require more of the source, as described below.
+//!
+//! # Generic code
+//! Code that reads memory can be generic over [`Memory`]. [`Recovering`] calls the
+//! functions above. [`Direct`] uses plain loads, for memory that is known to be
+//! readable, and needs no handlers.
+//!
 //! # ASan builds
 //! Reads use compiler-instrumented volatile loads without assembly or fault
 //! recovery. A volatile load may target memory outside any Rust allocation and
@@ -11,6 +27,9 @@
 //! source must contain initialized bytes, obey Rust's pointer and aliasing rules,
 //! and remain free of concurrent writes or deallocation during the read.
 //! Initialization and recovery sanity checks are unnecessary in this mode.
+//!
+//! [`Direct`] is different: it uses the same plain loads in every build, so the
+//! optimizer may delete an invalid one before ASan sees it.
 //!
 //! ASan builds are for diagnosing unwinder bugs. An invalid read is a test
 //! failure, so we accept ASan's standard fatal reporting even inside SIGPROF.
@@ -26,6 +45,10 @@
 //! `-Zsanitizer-recover=address` build, the report for a poisoned read returns,
 //! so the reporter runs to completion inside SIGPROF and the read returns the
 //! poisoned bytes.
+
+mod memory;
+
+pub use memory::{Direct, Memory, Recovering};
 
 #[cfg(not(kindasafe_asan))]
 use core::sync::atomic::{AtomicU64, Ordering};
@@ -81,7 +104,7 @@ unsafe fn asan_read<const N: usize>(at: Ptr) -> [u8; N] {
 ///
 /// In ASan builds, accesses use compiler instrumentation and do not recover.
 ///
-/// # Safety
+/// # Requirements
 /// Under ASan, the [crate-level source-memory requirements](crate) apply.
 /// The following recovery and concurrent-access rules apply to normal builds.
 ///
@@ -98,7 +121,7 @@ unsafe fn asan_read<const N: usize>(at: Ptr) -> [u8; N] {
 /// `&mut` or other exclusive borrow to, unless the address was derived from
 /// that borrow and exposed.
 #[inline(always)]
-pub unsafe fn u64(at: Ptr) -> Result<Ptr, ReadMemError> {
+pub fn u64(at: Ptr) -> Result<Ptr, ReadMemError> {
     #[cfg(kindasafe_asan)]
     {
         // SAFETY: the caller satisfies the ASan source-memory requirements.
@@ -138,7 +161,7 @@ pub fn sanity_check() -> bool {
 ///
 /// In ASan builds, accesses use compiler instrumentation and do not recover.
 ///
-/// # Safety
+/// # Requirements
 /// Under ASan, the [crate-level source-memory requirements](crate) apply.
 /// The following recovery and concurrent-access rules apply to normal builds.
 ///
@@ -155,7 +178,7 @@ pub fn sanity_check() -> bool {
 /// `&mut` or other exclusive borrow to, unless the address was derived from
 /// that borrow and exposed.
 #[inline(always)]
-pub unsafe fn u32(at: Ptr) -> Result<u32, ReadMemError> {
+pub fn u32(at: Ptr) -> Result<u32, ReadMemError> {
     #[cfg(kindasafe_asan)]
     {
         // SAFETY: the caller satisfies the ASan source-memory requirements.
@@ -179,7 +202,7 @@ pub unsafe fn u32(at: Ptr) -> Result<u32, ReadMemError> {
 ///
 /// In ASan builds, accesses use compiler instrumentation and do not recover.
 ///
-/// # Safety
+/// # Requirements
 /// Under ASan, the [crate-level source-memory requirements](crate) apply.
 /// The following recovery and concurrent-access rules apply to normal builds.
 ///
@@ -196,7 +219,7 @@ pub unsafe fn u32(at: Ptr) -> Result<u32, ReadMemError> {
 /// `&mut` or other exclusive borrow to, unless the address was derived from
 /// that borrow and exposed.
 #[inline(always)]
-pub unsafe fn u8(at: Ptr) -> Result<u8, ReadMemError> {
+pub fn u8(at: Ptr) -> Result<u8, ReadMemError> {
     #[cfg(kindasafe_asan)]
     {
         // SAFETY: the caller satisfies the ASan source-memory requirements.
@@ -222,7 +245,7 @@ pub unsafe fn u8(at: Ptr) -> Result<u8, ReadMemError> {
 ///
 /// In ASan builds, accesses use compiler instrumentation and do not recover.
 ///
-/// # Safety
+/// # Requirements
 /// Under ASan, the [crate-level source-memory requirements](crate) apply.
 /// The following recovery and concurrent-access rules apply to normal builds.
 ///
@@ -238,7 +261,7 @@ pub unsafe fn u8(at: Ptr) -> Result<u8, ReadMemError> {
 /// `at..at + buf.len()` must not overlap memory that Rust code in this program
 /// holds a live `&mut` or other exclusive borrow to, unless the address was
 /// derived from that borrow and exposed.
-pub unsafe fn slice(buf: &mut [u8], at: Ptr) -> Result<(), ReadMemError> {
+pub fn slice(buf: &mut [u8], at: Ptr) -> Result<(), ReadMemError> {
     #[cfg(kindasafe_asan)]
     {
         // An empty copy must not access even a null or poisoned source.
