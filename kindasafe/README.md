@@ -75,6 +75,14 @@ offsets. `kindasafe::u8(address)` reads exactly one byte and returns a
 The reads are safe functions, but nothing checks the conditions they rely on.
 See "Requirements" in the documentation of each function.
 
+Code that is generic over `kindasafe::Memory` works with both of its
+implementations. `kindasafe::Recovering` calls the functions above.
+`kindasafe::Direct` uses plain loads, for memory that is known to be readable,
+and needs no signal handlers. Creating a `Direct` is unsafe: whoever creates it
+answers for the addresses that are read through it. It uses the same loads in
+AddressSanitizer builds, where the optimizer may delete an invalid one before
+ASan sees it.
+
 In normal builds, when reading from a SIGPROF sampling handler, check that SIGSEGV and SIGBUS
 are unblocked on that thread. The recovery handlers block SIGPROF while they
 run, but other code may still block recovery signals before sampling starts.
