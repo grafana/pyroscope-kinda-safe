@@ -52,7 +52,7 @@ fn u64_aligned() -> TestResult {
     let x: Vec<u8> = vec![0xca, 0xfe, 0xba, 0xbe, 0xde, 0xad, 0xbe, 0xef];
     let x_ptr = x.as_ptr() as Ptr;
 
-    let i = unsafe { u64(x_ptr) }?;
+    let i = u64(x_ptr)?;
     assert_eq!(i, 0xefbeaddebebafeca);
     Ok(())
 }
@@ -63,7 +63,7 @@ fn u64_unaligned() -> TestResult {
 
     let x: Vec<u8> = vec![0xca, 0xfe, 0xba, 0xbe, 0xde, 0xad, 0xbe, 0xef, 0x00];
     let x_ptr = x.as_ptr() as Ptr + 1;
-    let i = unsafe { u64(x_ptr) }?;
+    let i = u64(x_ptr)?;
     assert_eq!(i, 0xefbeaddebebafe);
     Ok(())
 }
@@ -74,7 +74,7 @@ fn u64_sigsegv() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     trigger_sigsegv(|p| {
         assert_eq!(
-            unsafe { u64(p) },
+            u64(p),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
@@ -89,7 +89,7 @@ fn u64_sigbus() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     trigger_sigbus(|p| {
         assert_eq!(
-            unsafe { u64(p) },
+            u64(p),
             Err(kindasafe::ReadMemError {
                 signal: libc::SIGBUS as u64
             })
@@ -105,16 +105,16 @@ fn u64_unaligned_page_boundary() -> TestResult {
 
     trigger_sigsegv_page_boundary(|p, ps| {
         let boundary = ps as u64;
-        assert_eq!(unsafe { u64(p) }, Ok(0x6161616161616161));
-        assert_eq!(unsafe { u64(p + boundary - 0x8) }, Ok(0x6161616161616161));
+        assert_eq!(u64(p), Ok(0x6161616161616161));
+        assert_eq!(u64(p + boundary - 0x8), Ok(0x6161616161616161));
         assert_eq!(
-            unsafe { u64(p + boundary - 0x7) },
+            u64(p + boundary - 0x7),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
         );
         assert_eq!(
-            unsafe { u64(p + boundary) },
+            u64(p + boundary),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
@@ -129,7 +129,7 @@ fn u32_aligned() -> TestResult {
 
     for value in [0u32, 1, 0x8000_0000, 0xbeba_feca, u32::MAX] {
         let at = &value as *const u32 as Ptr;
-        assert_eq!(unsafe { u32(at) }?, value);
+        assert_eq!(u32(at)?, value);
     }
     Ok(())
 }
@@ -140,7 +140,7 @@ fn u32_unaligned() -> TestResult {
 
     let x: Vec<u8> = vec![0xca, 0xfe, 0xba, 0xbe, 0xde];
     let x_ptr = x.as_ptr() as Ptr + 1;
-    let i = unsafe { u32(x_ptr) }?;
+    let i = u32(x_ptr)?;
     assert_eq!(i, 0xdebebafe);
     Ok(())
 }
@@ -151,7 +151,7 @@ fn u32_sigsegv() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     trigger_sigsegv(|p| {
         assert_eq!(
-            unsafe { u32(p) },
+            u32(p),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
@@ -166,7 +166,7 @@ fn u32_sigbus() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     trigger_sigbus(|p| {
         assert_eq!(
-            unsafe { u32(p) },
+            u32(p),
             Err(kindasafe::ReadMemError {
                 signal: libc::SIGBUS as u64
             })
@@ -181,7 +181,7 @@ fn u8_sigsegv() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     trigger_sigsegv(|p| {
         assert_eq!(
-            unsafe { u8(p) },
+            u8(p),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
@@ -196,7 +196,7 @@ fn u8_sigbus() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     trigger_sigbus(|p| {
         assert_eq!(
-            unsafe { u8(p) },
+            u8(p),
             Err(kindasafe::ReadMemError {
                 signal: libc::SIGBUS as u64
             })
@@ -211,10 +211,7 @@ fn u8_values() -> TestResult {
 
     let values = [0u8, 1, 0x7f, 0x80, 0xff];
     for (offset, expected) in values.iter().enumerate() {
-        assert_eq!(
-            unsafe { u8(values.as_ptr() as Ptr + offset as Ptr) }?,
-            *expected
-        );
+        assert_eq!(u8(values.as_ptr() as Ptr + offset as Ptr)?, *expected);
     }
     Ok(())
 }
@@ -227,14 +224,14 @@ fn u8_page_boundary() -> TestResult {
     trigger_sigsegv_page_boundary(|p, ps| {
         let boundary = p + ps as Ptr;
         // The last readable byte must succeed without touching the guard page.
-        assert_eq!(unsafe { u8(boundary - 1) }, Ok(0x61));
+        assert_eq!(u8(boundary - 1), Ok(0x61));
         assert_eq!(
-            unsafe { u8(boundary) },
+            u8(boundary),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
         );
-        assert_eq!(unsafe { u8(boundary - 1) }, Ok(0x61));
+        assert_eq!(u8(boundary - 1), Ok(0x61));
     });
     Ok(())
 }
@@ -246,19 +243,19 @@ fn u32_unaligned_page_boundary() -> TestResult {
 
     trigger_sigsegv_page_boundary(|p, ps| {
         let boundary = ps as u64;
-        assert_eq!(unsafe { u32(p) }, Ok(0x61616161));
-        assert_eq!(unsafe { u32(p + boundary - 0x4) }, Ok(0x61616161));
+        assert_eq!(u32(p), Ok(0x61616161));
+        assert_eq!(u32(p + boundary - 0x4), Ok(0x61616161));
         for readable in 1..4 {
             assert_eq!(
-                unsafe { u32(p + boundary - readable) },
+                u32(p + boundary - readable),
                 Err(kindasafe::ReadMemError {
                     signal: PROT_NONE_SIGNAL
                 })
             );
-            assert_eq!(unsafe { u32(p + boundary - 4) }, Ok(0x61616161));
+            assert_eq!(u32(p + boundary - 4), Ok(0x61616161));
         }
         assert_eq!(
-            unsafe { u32(p + boundary) },
+            u32(p + boundary),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
@@ -272,7 +269,7 @@ fn vec_aligned() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     let mut buf = vec![0u8; 8];
     let x: Vec<u8> = vec![0xca, 0xfe, 0xba, 0xbe, 0xde, 0xad, 0xbe, 0xef];
-    unsafe { slice(&mut buf, x.as_ptr() as Ptr) }?;
+    slice(&mut buf, x.as_ptr() as Ptr)?;
     assert_eq!(buf, x.clone());
     Ok(())
 }
@@ -283,7 +280,7 @@ fn vec_unaligned() -> TestResult {
     let mut buf = vec![0u8; 8];
     let x: Vec<u8> = vec![0xca, 0xfe, 0xba, 0xbe, 0xde, 0xad, 0xbe, 0xef, 0xcc];
     let x_ptr = x.as_ptr() as Ptr + 1;
-    unsafe { slice(&mut buf[0..7], x_ptr) }?;
+    slice(&mut buf[0..7], x_ptr)?;
     let expected: Vec<u8> = vec![0xfe, 0xba, 0xbe, 0xde, 0xad, 0xbe, 0xef, 0];
     assert_eq!(buf, expected);
     Ok(())
@@ -296,10 +293,10 @@ fn slice_preserves_destination_bounds() -> TestResult {
     let at = source.as_ptr() as Ptr;
     let mut buf = [0xff; 8];
 
-    unsafe { slice(&mut buf[1..7], at) }?;
+    slice(&mut buf[1..7], at)?;
     assert_eq!(&buf, b"\xffhello\0\xff");
 
-    unsafe { slice(&mut buf[1..1], at) }?;
+    slice(&mut buf[1..1], at)?;
     assert_eq!(&buf, b"\xffhello\0\xff");
     Ok(())
 }
@@ -311,7 +308,7 @@ fn vec_sigsegv() -> TestResult {
     trigger_sigsegv(|p| {
         let mut buf = [0u8; 8];
         assert_eq!(
-            unsafe { slice(&mut buf, p as Ptr) },
+            slice(&mut buf, p as Ptr),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
@@ -326,7 +323,7 @@ fn vec_sigbus() -> TestResult {
     unsafe { kindasafe_init::init() }?;
     trigger_sigbus(|p| {
         let mut buf = [0u8; 8];
-        let res = unsafe { slice(&mut buf, p as Ptr) };
+        let res = slice(&mut buf, p as Ptr);
         assert_eq!(
             res,
             Err(kindasafe::ReadMemError {
@@ -345,7 +342,7 @@ fn vec_sigsegv_page_boundary() -> TestResult {
         let boundary = ps as u64;
         let mut buf = [0u8; 16];
         assert_eq!(
-            unsafe { slice(&mut buf, (p + boundary - 8) as Ptr) },
+            slice(&mut buf, (p + boundary - 8) as Ptr),
             Err(kindasafe::ReadMemError {
                 signal: PROT_NONE_SIGNAL
             })
